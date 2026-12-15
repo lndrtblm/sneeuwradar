@@ -518,7 +518,9 @@
   const DOMAIN = 'https://maps.nskiv.com';
   // Zelfde punt als wintersport.nl gebruikt (de kaart heeft hier een scherpe overgang)
   const SYBELLES = { lat: 45.209, lon: 6.1829 };
-  const STEP = 3, MAXH = 144, TZ = 'Europe/Paris';
+  // MAXH wordt per modelrun opgezocht (meestal ~14 dagen); FARH = vanaf hier is de verwachting onzeker
+  const STEP = 3, FARH = 144, TZ = 'Europe/Paris';
+  let MAXH = 144;
   const REGIONS = {
     alps:   { bounds: [[43.5317, 4.98676], [48.4116, 16.5236]], ratio: 586 / 960 },
     europe: { bounds: [[35.0537, -7.75577], [56.0863, 30.4718]], ratio: 696 / 869 },
@@ -700,7 +702,7 @@
   function sizeThumbs() {
     $$('.timeline').forEach(tl => {
       const n = tl.querySelector('.track').children.length || 1, w = tl.clientWidth;
-      if (w) tl.style.setProperty('--thumb', `${w / n}px`);
+      if (w) tl.style.setProperty('--thumb', `${Math.max(8, w / n)}px`);
     });
   }
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => sizeThumbs()); $$('.timeline').forEach(tl => ro.observe(tl)); }
@@ -776,6 +778,7 @@
     const c = hereOf(f), cum = radarMode === 'cum';
     $('rel').textContent = c === undefined ? (cum ? 'opgeteld vanaf het begin van het model' : 'sneeuw- en regenval per 3 uur')
       : cum ? (c ? labelOf(c).replace('Les Sybelles: ', 'Les Sybelles opgeteld: ') : 'nog droog op Les Sybelles') : labelOf(c);
+    if (f.h > FARH && c !== undefined) $('rel').textContent += ' · verre verwachting, onzeker';
     $('eu-rel').textContent = f.here === undefined ? '' : labelOf(f.here);
   }
   function setRadarMode(m) {
@@ -840,6 +843,19 @@
     return null;
   }
 
+  // Hoe ver gaat deze modelrun vooruit? Zoek het laatste beschikbare 3-uursbeeld (binair zoeken tussen 6 en 16 dagen)
+  async function findMaxH(r) {
+    const base = new Date(`${r.date}T${r.hour}:00:00Z`).getTime() + 6 * 3600e3;
+    const has = async h => {
+      const end = new Date(base + h * 3600e3), start = new Date(end - STEP * 3600e3);
+      return !!(await loadImg(`${DOMAIN}/alps/precip/${r.date}_${r.hour}/${stamp(start)}_${stamp(end)}.png`));
+    };
+    let lo = FARH / STEP, hi = 384 / STEP; // in stappen van 3 uur; lo is altijd beschikbaar
+    if (!(await has(lo * STEP))) return FARH;
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (await has(mid * STEP)) lo = mid; else hi = mid - 1; }
+    return lo * STEP;
+  }
+
   async function refreshRadar(forceNow) {
     const r = await fetchRun();
     $('checked').textContent = `Laatst gecontroleerd ${fmtHour.format(new Date())}.`;
@@ -847,6 +863,7 @@
     const changed = !run || r.date !== run.date || r.hour !== run.hour;
     if (changed) {
       run = r;
+      MAXH = await findMaxH(r);
       frames = buildFrames(r);
       $$('.timeline:not(.hist) input').forEach(s => { s.max = frames.length - 1; });
       $('run').textContent = `model ${r.date.slice(8, 10)}-${r.date.slice(5, 7)} ${r.hour}:00 UTC`;
@@ -1020,7 +1037,7 @@
 
     // ---- Terugval: alleen de kaarten van wintersport.nl ----
     if (!frames.length || frames.every(f => f.here === undefined)) { lead.textContent = 'De samenvatting wordt berekend…'; return; }
-    const fut = frames.filter(f => f.end > now);
+    const fut = frames.filter(f => f.end > now && f.h <= FARH);
     const tot = fut.reduce((s, f) => s + (f.here?.kind === 'snow' ? SNOW_MID[f.here.i] : 0), 0);
     setVerdict(tot);
     const snowy = fut.filter(f => f.here?.kind === 'snow');
