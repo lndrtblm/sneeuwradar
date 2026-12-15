@@ -1245,7 +1245,8 @@
       }
       const d = await fetch(L.base + `dynamicPoiData?lang=fr&t=${Date.now()}`, { cache: 'no-store' }).then(r => r.json());
       const st = new Map(d.items.map(i => [i.id, i]));
-      const isOpen = x => { const s = st.get(x.id); return !!s && (s.openingStatus === 'OPEN' || s.operating === true); };
+      // Alleen openingStatus telt. "operating" betekent alleen dat de lift/piste in het seizoen valt, ook als hij nu dicht is.
+      const isOpen = x => st.get(x.id)?.openingStatus === 'OPEN';
       liftState = { isOpen, offSeason: d.items.length && d.items.every(i => i.openingStatus === 'OUT_OF_PERIOD') };
       drawPistes();
       const lifts = poi.filter(x => x.type === 'LIFT');
