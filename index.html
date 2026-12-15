@@ -69,11 +69,14 @@
 
   /* --- webcams --- */
   .cam { display: flex; flex-direction: column; gap: 6px; }
+  /* ruimte tussen de webcams, zodat je op de telefoon naast/tussen de beelden kunt scrollen */
+  .cam + .cam { margin-top: 26px; }
+  #cam-reload { margin-top: 16px; }
   .cam-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .cam-head h2 { font-size: 16px; margin: 0; }
   .cam-head small { color: var(--muted); font-size: 12px; }
   /* webcams nooit hoger dan ongeveer de helft van het scherm; de breedte schaalt mee */
-  .cam-frame { position: relative; width: min(100%, calc(45svh * 4 / 3)); margin-inline: auto; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #000; }
+  .cam-frame { position: relative; width: min(100% - 36px, calc(45svh * 4 / 3)); margin-inline: auto; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #000; }
   .cam-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   .hint { font-size: 11px; color: var(--muted); }
 
@@ -111,6 +114,8 @@
   /* --- kaarten --- */
   .mapwrap { position: relative; width: 100%; overflow: hidden; border-radius: 10px; border: 1px solid var(--line); background: #cfd8dc; flex-shrink: 0; }
   #mapwrap { aspect-ratio: 960 / 586; margin-inline: auto; }
+  /* op de telefoon loopt de radarkaart door tot de rand van het scherm */
+  @media (max-width: 600px) { #mapwrap { width: calc(100% + 24px); margin-inline: -12px; border-radius: 0; border-inline: 0; } }
   #euwrap { aspect-ratio: 869 / 696; width: min(100%, calc(58svh * 869 / 696)); margin-inline: auto; }
   .map { position: absolute; inset: 0; transform-origin: 0 0; transition: transform .35s ease; }
   .map img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -292,6 +297,7 @@
     <div class="zoombtns">
       <button id="pz-in" aria-label="Inzoomen">+</button>
       <button id="pz-out" aria-label="Uitzoomen">−</button>
+      <button id="pz-home" aria-label="Terug naar Le Corbier en Saint-Jean-d'Arves">⌂</button>
       <button id="pz-fit" aria-label="Hele kaart tonen">⤢</button>
     </div>
   </div>
@@ -302,9 +308,8 @@
     <span><i style="border-color:#e5383b"></i>rood</span>
     <span><i style="border-color:#111"></i>zwart</span>
     <span><i style="border-color:#ffd400"></i>lift open</span>
-    <span><i class="dash" style="border-color:#6b7480"></i>dicht</span>
   </div>
-  <div class="hint">Officiële pistekaart van Les Sybelles (Lumiplan), live bijgewerkt. Knijp of dubbeltik om te zoomen en sleep om te schuiven.</div>
+  <div class="hint">Officiële pistekaart van Les Sybelles (Lumiplan), live bijgewerkt. Alleen open pistes en liften zijn ingekleurd. De kaart start bij Le Corbier en Saint-Jean-d'Arves; ⌂ brengt je daar terug, ⤢ toont het hele gebied. Knijp of dubbeltik om te zoomen en sleep om te schuiven.</div>
 </main>
 
 <!-- ======================= WEBCAMS ======================= -->
@@ -316,6 +321,10 @@
   <section class="cam">
     <div class="cam-head"><h2>Le Corbier</h2><small>front de neige · 1550 m</small></div>
     <div class="cam-frame"><iframe data-src="https://www.skaping.com/le-corbier/front-de-neige" title="Webcam Le Corbier front de neige" allow="fullscreen"></iframe></div>
+  </section>
+  <section class="cam">
+    <div class="cam-head"><h2>Charvin Express</h2><small>Saint-Jean-d'Arves</small></div>
+    <div class="cam-frame"><iframe data-src="https://www.skaping.com/les-sybelles/charvin-express/panoramique" title="Webcam Charvin Express Saint-Jean-d'Arves" allow="fullscreen"></iframe></div>
   </section>
   <button id="cam-reload">Webcams vernieuwen</button>
   <div class="hint">Beelden van de officiële webcams van sybelles.ski (Skaping). Ze worden elke 10 minuten automatisch ververst. In het beeld kun je swipen, zoomen en terugkijken.</div>
@@ -400,28 +409,6 @@
 
 <!-- ======================= SNEEUWRADAR ======================= -->
 <main class="tab" id="tab-radar" role="tabpanel">
-<section class="spots" aria-label="Sneeuwhoogte Les Sybelles">
-  <div class="spot" id="spot-ouillon">
-    <div class="spot-name">L'Ouillon <small>2431 m</small></div>
-    <div class="spot-main">–<span>cm</span></div>
-    <div class="spot-src">laden…</div>
-    <ul class="spot-others"></ul>
-  </div>
-  <div class="spot" id="spot-corbier">
-    <div class="spot-name">Le Corbier <small>1550 m</small></div>
-    <div class="spot-main">–<span>cm</span></div>
-    <div class="spot-src">laden…</div>
-    <ul class="spot-others"></ul>
-  </div>
-</section>
-
-<form class="search" id="search" role="search">
-  <input type="search" id="search-q" placeholder="Zoek een skigebied of plaats" autocomplete="off" enterkeyhint="search" aria-label="Zoek een skigebied of plaats">
-  <button type="submit">Zoek</button>
-  <button type="button" id="search-clear" hidden aria-label="Gezochte plek van de kaart halen">✕</button>
-</form>
-<ul class="search-res" id="search-res" hidden></ul>
-
 <div class="seg2" id="radar-mode" role="group" aria-label="Wat de radarkaart toont">
   <button data-mode="step" class="on">Per 3 uur</button>
   <button data-mode="cum">Opgeteld</button>
@@ -465,6 +452,29 @@
   <span class="lbl">Regen mm</span>
   <div class="scale" data-scale="rain"></div>
 </div>
+
+<section class="spots" aria-label="Sneeuwhoogte Les Sybelles">
+  <div class="spot" id="spot-ouillon">
+    <div class="spot-name">L'Ouillon <small>2431 m</small></div>
+    <div class="spot-main">–<span>cm</span></div>
+    <div class="spot-src">laden…</div>
+    <ul class="spot-others"></ul>
+  </div>
+  <div class="spot" id="spot-corbier">
+    <div class="spot-name">Le Corbier <small>1550 m</small></div>
+    <div class="spot-main">–<span>cm</span></div>
+    <div class="spot-src">laden…</div>
+    <ul class="spot-others"></ul>
+  </div>
+</section>
+
+<form class="search" id="search" role="search">
+  <input type="search" id="search-q" placeholder="Zoek een skigebied of plaats" autocomplete="off" enterkeyhint="search" aria-label="Zoek een skigebied of plaats">
+  <button type="submit">Zoek</button>
+  <button type="button" id="search-clear" hidden aria-label="Gezochte plek van de kaart halen">✕</button>
+</form>
+<ul class="search-res" id="search-res" hidden></ul>
+
 
 <details class="history" id="history">
   <summary>Terugkijken <small id="hist-range">archief laden…</small></summary>
@@ -676,13 +686,13 @@
   function fitMap() {
     const wrap = $('mapwrap'), ctrl = document.querySelector('#tab-radar .controls');
     if (!wrap || !ctrl || $('tab-radar').hidden) return;
-    wrap.style.width = '';
+    wrap.style.width = ''; wrap.style.marginInline = '';
     const full = wrap.getBoundingClientRect().width;
     const over = ctrl.getBoundingClientRect().bottom + window.scrollY + 8 - window.innerHeight;
     if (over <= 0) return;
     const h = wrap.getBoundingClientRect().height - over;
     const w = Math.max(220, h * 960 / 586);
-    if (w < full) wrap.style.width = `${Math.round(w)}px`;
+    if (w < full) { wrap.style.width = `${Math.round(w)}px`; wrap.style.marginInline = 'auto'; }
   }
   addEventListener('resize', fitMap);
 
@@ -1036,7 +1046,7 @@
     doc.querySelectorAll('script,style,noscript').forEach(e => e.remove());
     return doc;
   }
-  const textOf = doc => (doc.body ? doc.body.textContent : '').replace(/ /g, ' ').replace(/\s+/g, ' ');
+  const textOf = doc => (doc.body ? doc.body.textContent : '').replace(/ /g, ' ').replace(/\s+/g, ' ');
 
   const SOURCES = [
     { key: 'lumiplan', name: 'sybelles.ski', lead: 1, async get() {
@@ -1299,13 +1309,21 @@
     pv.x = px - sx / pv.k; pv.y = py - sy / pv.k; pApply();
   }
   function pFit() { const { W, H } = pSize(); pv.k = Math.min(W / lumi.w, H / lumi.h); pApply(); }
+  // Startbeeld: ingezoomd op Le Corbier en Saint-Jean-d'Arves (kaartdeel x 19–57 %, y 58–88 %)
+  function pHome() {
+    const { W, H } = pSize(); if (!W || !lumi) return;
+    const b = { x0: 0.19 * lumi.w, x1: 0.57 * lumi.w, y0: 0.58 * lumi.h, y1: 0.88 * lumi.h };
+    pv.k = Math.min(W / (b.x1 - b.x0), H / (b.y1 - b.y0)); pApply();
+    pv.x = (b.x0 + b.x1) / 2 - W / pv.k / 2; pv.y = (b.y0 + b.y1) / 2 - H / pv.k / 2; pApply();
+  }
 
   function drawPistes() {
     if (!pisteReady || !poi || !lumi) return;
     const g = $('piste-lines'); g.textContent = '';
     const open = x => !!liftState?.isOpen(x);
-    const items = poi.filter(x => x.paths?.length && (x.type === 'LIFT' || (x.type === 'TRAIL' && x.trailType === 'DOWNHILL_SKIING')));
-    // Eerst dichte, dan open pistes, dan liften bovenop
+    // Alleen wat open is (plus wat je net hebt aangetikt), zodat de kaart overzichtelijk blijft
+    const items = poi.filter(x => x.paths?.length && (x.type === 'LIFT' || (x.type === 'TRAIL' && x.trailType === 'DOWNHILL_SKIING')) && (open(x) || pisteSel === x.id));
+    // Eerst pistes, dan liften bovenop
     const rank = x => (x.type === 'LIFT' ? 2 : 0) + (open(x) ? 1 : 0);
     items.sort((a, b) => rank(a) - rank(b));
     const line = (pts, cls, attrs) => {
@@ -1347,10 +1365,7 @@
       img.setAttribute('href', L.img);
       img.addEventListener('load', () => { if ($('piste-status').textContent === 'kaart laden…') $('piste-status').textContent = 'status laden…'; drawPistes(); }, { once: true });
       pisteReady = true;
-      // Start ingezoomd op het midden van het gebied (Le Corbier – Les Bottières – La Toussuire)
-      const { W, H } = pSize();
-      pv.k = Math.min(W / L.w, H / L.h) * 2.2; pApply();
-      pv.x = L.w * 0.5 - W / pv.k / 2; pv.y = L.h * 0.55 - H / pv.k / 2; pApply();
+      pHome();
       drawPistes();
     } catch (e) { $('piste-status').textContent = 'pistekaart niet bereikbaar'; }
   }
@@ -1395,6 +1410,7 @@
     $('pz-in').onclick = () => pZoomAt(...mid(), 1.6);
     $('pz-out').onclick = () => pZoomAt(...mid(), 1 / 1.6);
     $('pz-fit').onclick = () => pFit();
+    $('pz-home').onclick = () => pHome();
     addEventListener('resize', () => { if (pisteReady) pApply(); });
   })();
 
